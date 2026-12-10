@@ -48,7 +48,7 @@ final class SwiftLintDevRecursiveNamesRuleTests: SwiftLintTestCase {
         let found = try violations(code, at: "Sources/A.swift")
         let last = try XCTUnwrap(found.last)
         XCTAssertEqual(last.location.line, 4)
-        XCTAssertTrue(last.reason.contains("load is 100% identical to load."), last.reason)
+        XCTAssertTrue(last.reason.contains("load is 100% similar to load."), last.reason)
     }
 
     func testFunctionsInExtensionsAreCompared() throws {
@@ -81,5 +81,42 @@ final class SwiftLintDevRecursiveNamesRuleTests: SwiftLintTestCase {
         XCTAssertFalse(rule.isTestFile(path: "/r/Sources/App/Controllers/Contest.swift"))
         XCTAssertFalse(rule.isTestFile(path: "/r/Sources/App/TestSupport.swift"))
         XCTAssertFalse(rule.isTestFile(path: nil))
+    }
+}
+
+extension SwiftLintDevRecursiveNamesRuleTests {
+    func testContiguousSimilarityValues() {
+        XCTAssertEqual("stop".contiguousSimilarity(with: "start"), 0.4, accuracy: 0.0001)
+        XCTAssertEqual("start".contiguousSimilarity(with: "stripe"), 2.0 / 6.0, accuracy: 0.0001)
+        XCTAssertEqual("getStyle".contiguousSimilarity(with: "getStyles"), 8.0 / 9.0, accuracy: 0.0001)
+        XCTAssertEqual("styles".contiguousSimilarity(with: "getStyles"), 6.0 / 9.0, accuracy: 0.0001)
+        XCTAssertEqual("load".contiguousSimilarity(with: "load"), 1.0, accuracy: 0.0001)
+    }
+
+    func testStartStopStripeAreNotFlagged() throws {
+        let code = """
+        class BrandGlassMotion {
+            func start() {}
+            func stop() {}
+        }
+        struct BrandGlassCard {
+            func stripe() {}
+        }
+        """
+        XCTAssertTrue(try violations(code, at: "Sources/Brand.swift").isEmpty)
+    }
+
+    func testContiguousRepeatsAreFlaggedWithSimilarWording() throws {
+        let code = """
+        struct A {
+            func getStyle() {}
+            func getStyles() {}
+            func styles() {}
+        }
+        """
+        let found = try violations(code, at: "Sources/A.swift")
+        XCTAssertEqual(found.map(\.location.line), [3, 4])
+        XCTAssertTrue(found[0].reason.contains("getStyles is 89% similar to getStyle."), found[0].reason)
+        XCTAssertTrue(found[1].reason.contains("styles is 67% similar to getStyles."), found[1].reason)
     }
 }
