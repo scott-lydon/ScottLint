@@ -3,6 +3,21 @@
 
 /// The rule list containing all available rules built into SwiftLint.
 public let builtInRules: [any Rule.Type] = [
+    ForbiddenVarRule.self,
+    SwiftLintDevAvoidAdapterRule.self,
+    SwiftLintDevAvoidFactoriRule.self,
+    SwiftLintDevComputedPropertyRule.self,
+    SwiftLintDevFileLengthRule.self,
+    SwiftLintDevLowerStackTracesInExtensionsRule.self,
+    SwiftLintDevMoreThanOneStoredPropertyRule.self,
+    SwiftLintDevNoCoordinatorRule.self,
+    SwiftLintDevNoModelInNamesRule.self,
+    SwiftLintDevNoProtocolInProtocolRule.self,
+    SwiftLintDevNoSingletonsRule.self,
+    SwiftLintDevOneDefinitionPerFileRule.self,
+    SwiftLintDevOnePropertyPerProtocolRule.self,
+    SwiftLintDevRecursiveNamesRule.self,
+    SwiftLintDevShallowStackPreferenceRule.self,
     AccessibilityLabelForImageRule.self,
     AccessibilityTraitForButtonRule.self,
     AnonymousArgumentInMultilineClosureRule.self,
