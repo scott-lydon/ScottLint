@@ -1,80 +1,132 @@
-import SwiftSyntax
 import Foundation
+import SwiftSyntax
 
+/// Flags a function whose name is too close to the name of a function defined earlier in the same file.
+///
+/// - One function definition gets at most one violation. The reason names the most similar earlier function.
+/// - Identical names (`load()` in two types, or the overloads `load(_:)` and `load(from:)`) are intended findings.
+/// - Functions inside extensions are compared like any other function.
+/// - Test files are not checked (see `isTestFile(path:)`).
 @SwiftSyntaxRule
 struct SwiftLintDevRecursiveNamesRule: Rule {
     var configuration = SeverityConfiguration<Self>(.error)
 
-
     static let description = RuleDescription(
         identifier: "swiftlint_dev_recursive_names",
         name: "Recursive Names",
-        description: "Calling function name and function definition name are similar",
+        description: "A function name is too similar to the name of a function defined earlier in the file",
         kind: .idiomatic,
         nonTriggeringExamples: [
             Example("""
                     extension TestStruct {
-                        func getStyle2() {
-                            
+                        func zoom() {
+
                         }
-                        
-                        func getCars() {
-                            
+
+                        func quit() {
+
                         }
+                    }
+                    """),
+            Example("""
+                    struct TestStruct {
+                        func getStyle() {}
+
+                        func quit() {}
                     }
                     """),
         ],
         triggeringExamples: [
+            // One violation per function, even though getStyles is close to getStyle, and styles is close to both.
             Example("""
                     struct TestStruct {
-                        
+
                         func getStyle() {
                             getStyles()
                         }
-                        
-                        func getStyles() { // < - throw the error here (getStyle and getStyles are 8/9 which is > 1/2)
+
+                        func ↓getStyles() {
                             styles()
                         }
-                        
-                        func styles() { // < - throw the error here (getStyle and styles are 5/8 which is > 1/2)
-                            
+
+                        func ↓styles() {
+
                         }
-                        
+
+                    }
+                    """),
+            // The same name in two types, and an overload, are findings too.
+            Example("""
+                    struct First {
+                        func load() {}
+                    }
+
+                    struct Second {
+                        func ↓load() {}
+
+                        func ↓load(from url: URL) {}
+                    }
+                    """),
+            // Functions inside extensions are compared as well.
+            Example("""
+                    struct TestStruct {
+                        func getStyle() {}
+                    }
+
+                    extension TestStruct {
+                        func ↓getStyles() {}
                     }
                     """),
         ]
     )
 
+    /// Test files are exempt: a folder named `Tests` or ending in `Tests` (`AppTests`, `VenueReferralAppClipTests`,
+    /// `...UITests`), or a file whose name ends in `Tests.swift` or `Test.swift`. Test names repeat on purpose.
+    static func isTestFile(path: String?) -> Bool {
+        guard let path else {
+            return false
+        }
+        let components = path.split(separator: "/").map(String.init)
+        guard let fileName = components.last else {
+            return false
+        }
+        if fileName.hasSuffix("Tests.swift") || fileName.hasSuffix("Test.swift") {
+            return true
+        }
+        return components.dropLast().contains { $0.hasSuffix("Tests") || $0 == "Test" }
+    }
 }
 
 private extension SwiftLintDevRecursiveNamesRule {
     final class Visitor: ViolationsSyntaxVisitor<ConfigurationType> {
-        var functionNodes: [FunctionDeclSyntax] = []
-        
-        override var skippableDeclarations: [any DeclSyntaxProtocol.Type] {
-            return [ExtensionDeclSyntax.self]
+        private var functionNames: [String] = []
+
+        override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+            SwiftLintDevRecursiveNamesRule.isTestFile(path: file.path) ? .skipChildren : .visitChildren
         }
-        
+
         override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
             let name = node.name.text
-            
-            for functionNode in functionNodes {
-                let identifier = functionNode.identifier.text
-                let distance = name.distance(between: identifier)
-                if distance > 0.5 {
-                    
-                    let percent = String(format: "%.f%%", distance * 100.0)
-                    let reason = "\(name) is \(percent) identical to \(identifier). Max allowed similarty is 50%"
-                    
-                    let position = node.name.positionAfterSkippingLeadingTrivia
-                    let violation = ReasonedRuleViolation(position: position,
-                                                          reason: reason)
-                    violations.append(violation)
+            var closest: (name: String, distance: Double)?
+
+            for earlierName in functionNames {
+                let distance = name.distance(between: earlierName)
+                if distance > 0.5, distance > (closest?.distance ?? 0.5) {
+                    closest = (earlierName, distance)
                 }
             }
-            
-            functionNodes.append(node)
-            
+
+            if let closest {
+                let percent = String(format: "%.f%%", closest.distance * 100.0)
+                let reason = "\(name) is \(percent) identical to \(closest.name). Max allowed similarity is 50%"
+                violations.append(ReasonedRuleViolation(
+                    position: node.name.positionAfterSkippingLeadingTrivia,
+                    reason: reason
+                ))
+            }
+
+            functionNames.append(name)
+
             return .visitChildren
         }
     }
