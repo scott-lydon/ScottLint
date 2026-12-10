@@ -7,6 +7,7 @@ public let builtInRules: [any Rule.Type] = [
     SwiftLintDevAvoidAdapterRule.self,
     SwiftLintDevAvoidFactoriRule.self,
     SwiftLintDevComputedPropertyRule.self,
+    SwiftLintDevFBMWebCallsRule.self,
     SwiftLintDevFileLengthRule.self,
     SwiftLintDevLowerStackTracesInExtensionsRule.self,
     SwiftLintDevMoreThanOneStoredPropertyRule.self,
